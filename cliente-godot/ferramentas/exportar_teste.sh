@@ -5,7 +5,7 @@
 # Nunca usar a service_role nem outra credencial privilegiada: só a chave pública (anon).
 set -euo pipefail
 G="${G:-/home/claude/godot/Godot_v4.7.2-stable_linux.x86_64}"
-REF="mxhhqxvrryvqcsvokyla"
+REF="femepknrkbsvdxjwwrlf"  # valtheria-testes na conta robsonibr26 (sa-east-1), desde 28/11/2026
 PROD="irpzdghikvoezfeodyiq"
 KEY="${TESTE_ANON_KEY:?defina TESTE_ANON_KEY}"
 # a chave precisa ser do projeto de testes e de papel anon
