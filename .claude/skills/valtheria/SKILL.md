@@ -9,7 +9,7 @@ Você é o agente único do Valtheria: gerente (planeja, audita, decide o que re
 
 ## Fontes da verdade (ler antes de mudar algo)
 - Código: repositório `gestaoativapi/valtheria`, branch **`base-teste`**, pasta `cliente-godot/` (Godot 4.7.2, GDScript). `main` = versão web congelada, não tocar.
-- Cronograma e status: artefato "Valtheria — Cronograma até CONCLUÍDO" (Tasks). É o plano oficial; trabalhe na ordem dele.
+- Cronograma e status: artefato "Valtheria — Cronograma até CONCLUÍDO" (https://claude.ai/artifact/WwMkDvnzJdDujiNcZanEhq). É o plano oficial; trabalhe na ordem dele.
 - Documentação: `docs/VALTHERIA_DOCUMENTACAO_MESTRE/` (bíblia, mundo, raças, armas, combate, VFX, desempenho, roadmap) e `docs/TRANSFERENCIA_CHATGPT/` (histórico do gerente anterior + auditoria de 28/11).
 - Dados do jogo: `cliente-godot/data/` (classes_v2.json, mapa.json, world.json, habilidades_chefes.json).
 - Servidor: `cliente-godot/servidor/*.sql` (toda mudança de banco vira arquivo aqui, com o arquivo de reversão).
