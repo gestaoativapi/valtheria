@@ -1,0 +1,287 @@
+game.accounts:
+id uuid not null,
+username text not null,
+is_gm boolean default false not null,
+banned boolean default false not null,
+created_at timestamp with time zone default now()
+
+game.alertas:
+id bigint default nextval('game.alertas_id_seq'::regclass) not null,
+char_id uuid,
+kind text not null,
+data jsonb default '{}'::jsonb not null,
+created_at timestamp with time zone default now() not null
+
+game.boss_drops:
+fam text not null,
+item text not null,
+qty integer default 1 not null,
+chance real default 1 not null
+
+game.castles:
+id text not null,
+name text not null,
+x real not null,
+z real not null,
+owner uuid,
+since timestamp with time zone
+
+game.characters:
+id uuid default gen_random_uuid() not null,
+owner uuid not null,
+name text not null,
+race text not null,
+type text not null,
+gender text default 'm'::text not null,
+hair integer default 0 not null,
+hair_color integer default 0 not null,
+skin integer default 0 not null,
+face integer default 0 not null,
+class_id text not null,
+level integer default 1 not null,
+xp bigint default 0 not null,
+hp real default 100 not null,
+mp real default 50 not null,
+x real default 1500 not null,
+z real default 2575 not null,
+aurum bigint default 300 not null,
+karma integer default 0 not null,
+pvp integer default 0 not null,
+pk integer default 0 not null,
+flag_until timestamp with time zone,
+profs jsonb default '{}'::jsonb not null,
+equipment jsonb default '{}'::jsonb not null,
+last_gather timestamp with time zone,
+last_kill timestamp with time zone,
+last_chat timestamp with time zone,
+last_pvp timestamp with time zone,
+created_at timestamp with time zone default now() not null,
+quests jsonb default '{}'::jsonb not null,
+look jsonb default '{}'::jsonb not null,
+enchant jsonb default '{}'::jsonb not null,
+pos_at timestamp with time zone,
+kills jsonb default '{}'::jsonb not null,
+boss_cd jsonb default '{}'::jsonb not null,
+qbase jsonb default '{}'::jsonb not null,
+ph bigint default 0 not null,
+skills jsonb default '{}'::jsonb not null,
+hit_pvp_at timestamp with time zone
+
+game.chat:
+id bigint default nextval('game.chat_id_seq'::regclass) not null,
+char_id uuid,
+name text not null,
+is_gm boolean default false,
+kind text default 'chat'::text not null,
+msg text not null,
+data jsonb,
+created_at timestamp with time zone default now()
+
+game.cidades:
+id text not null,
+name text not null,
+x real not null,
+z real not null,
+band integer not null,
+lvl_min integer not null,
+lvl_max integer not null,
+size text default 'media'::text not null,
+special text default ''::text not null,
+spots jsonb default '[]'::jsonb not null
+
+game.clan_invites:
+clan_id uuid not null,
+char_id uuid not null,
+by_name text,
+created_at timestamp with time zone default now() not null
+
+game.clan_members:
+char_id uuid not null,
+clan_id uuid not null,
+rank text default 'recruta'::text not null,
+contrib bigint default 0 not null,
+joined_at timestamp with time zone default now() not null
+
+game.clans:
+id uuid default gen_random_uuid() not null,
+name text not null,
+tag text not null,
+leader uuid not null,
+level integer default 1 not null,
+points bigint default 0 not null,
+bank bigint default 0 not null,
+items jsonb default '{}'::jsonb not null,
+flag jsonb,
+notice text default ''::text not null,
+created_at timestamp with time zone default now() not null
+
+game.classes:
+id text not null,
+name text not null,
+race text not null,
+type text not null,
+rank integer not null,
+parent text,
+arch text not null,
+bonus text
+
+game.classes_v2:
+id text not null,
+nome text not null,
+rank integer not null,
+pai text,
+raca text not null,
+arquetipo text,
+elemento text,
+nivel integer not null,
+caminho text
+
+game.events:
+id bigint default nextval('game.events_id_seq'::regclass) not null,
+target uuid not null,
+kind text not null,
+data jsonb,
+created_at timestamp with time zone default now()
+
+game.gm_log:
+id bigint default nextval('game.gm_log_id_seq'::regclass) not null,
+gm uuid,
+cmd text,
+args jsonb,
+created_at timestamp with time zone default now()
+
+game.inventory:
+char_id uuid not null,
+item_id text not null,
+qty integer not null
+
+game.items:
+id text not null,
+name text not null,
+grade integer not null,
+type text not null,
+slot text,
+kind text,
+data jsonb default '{}'::jsonb not null
+
+game.market:
+id bigint default nextval('game.market_id_seq'::regclass) not null,
+seller uuid not null,
+seller_name text not null,
+item_id text not null,
+qty integer not null,
+price bigint not null,
+created_at timestamp with time zone default now()
+
+game.mob_fams:
+id text not null,
+name text not null,
+band integer not null,
+boss boolean default false not null
+
+game.node_state:
+node_id integer not null,
+depleted_until timestamp with time zone not null
+
+game.nodes:
+id integer not null,
+x real not null,
+z real not null,
+type text not null,
+grade integer not null
+
+game.parties:
+id uuid default gen_random_uuid() not null,
+leader uuid not null,
+loot text default 'rodizio'::text not null,
+loot_idx integer default 0 not null,
+created_at timestamp with time zone default now() not null
+
+game.party_invites:
+party_id uuid not null,
+char_id uuid not null,
+from_char uuid not null,
+created_at timestamp with time zone default now() not null
+
+game.party_members:
+char_id uuid not null,
+party_id uuid not null,
+joined_at timestamp with time zone default now() not null
+
+game.portais:
+id text not null,
+ax real not null,
+az real not null,
+bx real not null,
+bz real not null
+
+game.pvp_cd:
+char_id uuid not null,
+skill text not null,
+ate timestamp with time zone not null
+
+game.quests:
+id text not null,
+min_level integer not null,
+prereq text,
+goal jsonb not null,
+reward jsonb not null
+
+game.races:
+race text not null,
+type text not null,
+hp real,
+mp real,
+patk real,
+matk real,
+pdef real,
+mdef real
+
+game.recipes:
+id text not null,
+out_item text not null,
+out_qty integer not null,
+station text not null,
+prof text not null,
+grade integer not null,
+inputs jsonb not null,
+xp integer not null
+
+game.ritmo_abate:
+char_id uuid not null,
+ultimo timestamp with time zone default '-infinity'::timestamp with time zone not null,
+janela_ini timestamp with time zone default now() not null,
+n_janela integer default 0 not null,
+recusados integer default 0 not null
+
+game.shop:
+item_id text not null,
+price integer not null
+
+game.skills_v2:
+id text not null,
+class_id text not null,
+nome text,
+ativa boolean not null,
+nivel_max integer not null,
+rank integer default 0 not null,
+livro boolean default false not null,
+tabela jsonb not null
+
+game.teleports:
+id text not null,
+name text not null,
+x real not null,
+z real not null,
+lvl integer not null,
+cost integer not null
+
+game.towns:
+idx integer not null,
+id text,
+name text not null,
+x real not null,
+z real not null,
+lvl_min integer,
+lvl_max integer
+
