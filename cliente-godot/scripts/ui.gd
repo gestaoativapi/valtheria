@@ -1245,6 +1245,7 @@ func _aplicar_linhas() -> void:
 
 
 func close_window() -> void:
+	_fechar_menu()
 	win.visible = false
 	win_name = ""
 
@@ -1455,7 +1456,7 @@ func _mercado_anunciar(inv: Dictionary) -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	corpo.add_child(grid)
 	for iid in inv:
-		if not info.items.has(str(iid)) or int(inv[iid]) <= 0:
+		if not disponivel(str(iid)) or int(inv[iid]) <= 0:
 			continue
 		var ic := _item_icon(str(iid), 52, str(iid) == mkt_item)
 		ic.label = "x%d" % int(inv[iid])
@@ -2022,6 +2023,268 @@ func _socket(slot: String, id: String, g: int, selected: bool) -> Button:
 	return b
 
 
+# ---- Equipamento e bolsa na mesma tela, com menu sobreposto ao clicar no item ----
+
+# itens de sistemas que ainda não existem no jogo (montaria, mascote e asas): ficam guardados
+# no servidor, mas não aparecem na bolsa, na loja nem no ofício até o sistema chegar
+const INDISPONIVEL := ["mount", "pet", "wings"]
+const _USO := {"raw": "Material bruto: refine no Ferreiro", "refined": "Material de ofício: use no Ferreiro",
+	"tool": "Kit de coleta: deixe na bolsa para coletar", "enchant": "Pedra de encantamento: use no Encantador",
+	"trophy": "Troféu de caça: serve para vender", "potion": "Consumível", "scroll": "Pergaminho", "special": "Item especial"}
+const _SLOT_NOME := {"elmo": "Elmo", "armadura": "Armadura", "luvas": "Luvas", "arma": "Arma", "escudo": "Escudo", "botas": "Botas"}
+var bag_filtro := "tudo"
+var _menu: Control
+
+
+func disponivel(id: String) -> bool:
+	return info.items.has(id) and not (str(info.items[id].get("type", "")) in INDISPONIVEL)
+
+
+func _fechar_menu() -> void:
+	if _menu != null and is_instance_valid(_menu):
+		_menu.queue_free()
+	_menu = null
+
+
+func _grupo_item(it: Dictionary) -> String:
+	if str(it.get("slot", "")) != "":
+		return "equipar"
+	return "usar" if str(it.get("type", "")) in ["potion", "scroll", "special"] else "material"
+
+
+func _aba_itens(me: Dictionary, inv: Dictionary, eq: Dictionary) -> void:
+	var items: Dictionary = info.items
+	var corpo := HBoxContainer.new()
+	corpo.add_theme_constant_override("separation", 14)
+	win_list.add_child(corpo)
+	# esquerda: boneco com os seis encaixes
+	var esq := HBoxContainer.new()
+	esq.add_theme_constant_override("separation", 6)
+	corpo.add_child(esq)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 8)
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	var doll := _doll(me)
+	(doll.get_child(0) as Control).custom_minimum_size = Vector2(176, 290)
+	esq.add_child(left)
+	esq.add_child(doll)
+	esq.add_child(right)
+	var side := {"elmo": left, "armadura": left, "luvas": left, "arma": right, "escudo": right, "botas": right}
+	for slot in ["elmo", "armadura", "luvas", "arma", "escudo", "botas"]:
+		var id := str(eq.get(slot, ""))
+		var cb := _socket(slot, id, grade_of(id) if id != "" else 0, false)
+		cb.custom_minimum_size = Vector2(62, 62)
+		cb.pressed.connect(func(): _menu_item(id, cb, slot))
+		(side[slot] as VBoxContainer).add_child(cb)
+	# direita: bolsa com filtro
+	var dir := VBoxContainer.new()
+	dir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dir.add_theme_constant_override("separation", 6)
+	corpo.add_child(dir)
+	var conta := {"tudo": 0, "equipar": 0, "usar": 0, "material": 0}
+	var ocultos := 0
+	var lista: Array = []
+	for id in inv:
+		if int(inv[id]) <= 0:
+			continue
+		if not disponivel(str(id)):
+			ocultos += 1
+			continue
+		var gp := _grupo_item(items[str(id)])
+		conta.tudo += 1
+		conta[gp] += 1
+		if bag_filtro == "tudo" or bag_filtro == gp:
+			lista.append(str(id))
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 4)
+	dir.add_child(chips)
+	for d in [["tudo", "Tudo"], ["equipar", "Equipar"], ["usar", "Usar"], ["material", "Materiais"]]:
+		var b := _button("%s %d" % [d[1], conta[d[0]]], d[0] == bag_filtro)
+		b.custom_minimum_size = Vector2(0, 30)
+		b.add_theme_font_size_override("font_size", 13)
+		b.focus_mode = Control.FOCUS_NONE
+		var k: String = d[0]
+		b.pressed.connect(func():
+			bag_filtro = k
+			open_window("bolsa", w_me, w_inv, w_extra))
+		chips.add_child(b)
+	var bag := HFlowContainer.new()
+	bag.add_theme_constant_override("h_separation", 5)
+	bag.add_theme_constant_override("v_separation", 5)
+	dir.add_child(bag)
+	for id in lista:
+		var cb := _item_icon(id, 58)
+		cb.label = "%s\nx%d" % [GRADES[grade_of(id)], int(inv[id])]
+		cb.pressed.connect(func(): _menu_item(id, cb, ""))
+		bag.add_child(cb)
+	for i in maxi(0, 20 - lista.size()):
+		var e := _icon("vazio", "", 58)
+		e.disabled = true
+		bag.add_child(e)
+	_note("Clique em um item ou em um encaixe para ver as opções." + ("  ·  %d %s para sistemas futuros (montaria, mascote, asas)." % [ocultos, "item guardado" if ocultos == 1 else "itens guardados"] if ocultos > 0 else ""))
+
+
+# linhas de atributo; com `base` mostra a diferença para a peça que está vestida
+func _linhas_comparadas(it: Dictionary, base: Dictionary) -> Array:
+	var nomes := {"patk": "Ataque", "matk": "Magia", "pdef": "Defesa", "mdef": "Defesa mágica", "hp": "Vida", "mp": "Mana", "hpPct": "Recupera vida", "mpPct": "Recupera mana", "spd": "Velocidade", "matkPct": "Magia"}
+	var out: Array = []
+	var a: Dictionary = it.get("stats", {})
+	var b: Dictionary = base.get("stats", {})
+	var chaves: Array = a.keys()
+	for k in b:
+		if not chaves.has(k):
+			chaves.append(k)
+	for k in chaves:
+		var v := float(a.get(k, 0.0))
+		var pct: bool = str(k).ends_with("Pct") or k == "spd"
+		var txt := "%s: %s" % [nomes.get(k, k), ("%d%%" % int(round(v * 100.0))) if pct else ("%.1f" % v if v < 3.0 and v != 0.0 else str(int(v)))]
+		var cor := Color(0.85, 0.86, 0.9)
+		if not base.is_empty():
+			var d := v - float(b.get(k, 0.0))
+			if absf(d) > 0.0001:
+				txt += "   (%s%s)" % ["+" if d > 0 else "−", ("%d%%" % int(round(absf(d) * 100.0))) if pct else ("%.1f" % absf(d) if absf(d) < 3.0 else str(int(absf(d))))]
+				cor = Color(0.5, 0.86, 0.5) if d > 0 else Color(0.92, 0.48, 0.42)
+		out.append([txt, cor])
+	return out
+
+
+# menu sobreposto: abre ao lado do ícone clicado, com os dados e as ações do item.
+# id = item ("" para encaixe vazio); slot = encaixe clicado ("" quando veio da bolsa)
+func _menu_item(id: String, origem: Control, slot: String) -> void:
+	_fechar_menu()
+	var items: Dictionary = info.items
+	var eq: Dictionary = w_me.get("equipment") if w_me.get("equipment") is Dictionary else {}
+	var it: Dictionary = items.get(id, {})
+	_menu = Control.new()
+	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	_menu.gui_input.connect(func(ev):
+		if (ev is InputEventMouseButton or ev is InputEventScreenTouch) and ev.pressed:
+			_fechar_menu())
+	hud.add_child(_menu)
+	var g := grade_of(id) if id != "" else 0
+	var pc := PanelContainer.new()
+	var sb := _panel_style(0.98)
+	sb.border_color = GRADE_COL[g] if id != "" else Color(0.5, 0.39, 0.2)
+	sb.set_content_margin_all(12)
+	sb.shadow_color = Color(0, 0, 0, 0.6)
+	sb.shadow_size = 10
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.custom_minimum_size = Vector2(292, 0)
+	pc.modulate.a = 0.0
+	_menu.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	pc.add_child(v)
+	var acts: Array = []  # [texto, fn, args, destaque]
+	if id == "":
+		v.add_child(_label("%s: vazio" % _SLOT_NOME.get(slot, slot), 16, GOLD, true))
+	else:
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 10)
+		head.add_child(_item_icon(id, 56))
+		var tv := VBoxContainer.new()
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tl := _label(str(it.get("name", id)), 16, GRADE_COL[g], true)
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tl.custom_minimum_size = Vector2(190, 0)
+		tv.add_child(tl)
+		var qtd := int(w_inv.get(id, 0))
+		tv.add_child(_label("Grau %s%s%s" % [GRADES[g], " (lendário)" if g == 6 else "", "   ·   vestido" if slot != "" else ("   ·   x%d" % qtd)], 12, Color(0.7, 0.72, 0.78)))
+		head.add_child(tv)
+		v.add_child(head)
+		var ap := aparencia(id, it)
+		if ap == "":
+			ap = str(_USO.get(str(it.get("type", "")), ""))
+		if ap != "":
+			var al := _label(ap, 12, Color(0.72, 0.74, 0.8))
+			al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			al.custom_minimum_size = Vector2(266, 0)
+			v.add_child(al)
+		var isl := str(it.get("slot", ""))
+		var base: Dictionary = {}
+		if slot == "" and isl != "" and str(eq.get(isl, "")) != "" and str(eq.get(isl, "")) != id:
+			base = items.get(str(eq[isl]), {})
+			v.add_child(_label("Comparado com: %s" % base.get("name", "-"), 11, Color(0.6, 0.62, 0.68)))
+		for ln in _linhas_comparadas(it, base):
+			v.add_child(_label(ln[0], 13, ln[1]))
+		if slot != "":
+			acts.append(["Tirar", "game_unequip", {"p_slot": slot}, true])
+		else:
+			v.add_child(_label("Venda: %d aurum cada" % int(it.get("sell", 1)), 12, GOLD))
+			if isl != "":
+				acts.append(["Equipar", "game_equip", {"p_item": id}, true])
+			elif str(it.get("type", "")) in ["potion", "scroll"]:
+				acts.append(["Usar", "game_use", {"p_item": id}, true])
+			acts.append(["Vender 1", "game_npc_sell", {"p_item": id, "p_qty": 1}, false])
+			if qtd > 1:
+				acts.append(["Vender todos (%d)" % qtd, "game_npc_sell", {"p_item": id, "p_qty": qtd}, false])
+	# no encaixe: peças da bolsa que servem ali, para trocar com um clique
+	if slot != "":
+		var serve: Array = []
+		for bid in w_inv:
+			if int(w_inv[bid]) > 0 and disponivel(str(bid)) and str(items[str(bid)].get("slot", "")) == slot:
+				serve.append(str(bid))
+		serve.sort_custom(func(x, y): return grade_of(x) > grade_of(y))
+		if serve.is_empty():
+			v.add_child(_label("Nenhuma peça deste tipo na bolsa.", 12, Color(0.6, 0.62, 0.68)))
+		else:
+			v.add_child(_label("Trocar por:" if id != "" else "Vestir:", 12, GOLD))
+			var fl := HFlowContainer.new()
+			fl.add_theme_constant_override("h_separation", 5)
+			fl.add_theme_constant_override("v_separation", 5)
+			for bid in serve.slice(0, 10):
+				var ib := _item_icon(bid, 48)
+				ib.label = GRADES[grade_of(bid)]
+				var alvo: String = bid
+				ib.pressed.connect(func():
+					_fechar_menu()
+					want_action.emit("game_equip", {"p_item": alvo}))
+				fl.add_child(ib)
+			v.add_child(fl)
+	var h := HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 6)
+	h.add_theme_constant_override("v_separation", 6)
+	for a in acts:
+		var b := _button(a[0], a[3])
+		b.custom_minimum_size = Vector2(128, 36)
+		b.add_theme_font_size_override("font_size", 14)
+		b.focus_mode = Control.FOCUS_NONE
+		var fn: String = a[1]
+		var args: Dictionary = a[2]
+		b.pressed.connect(func():
+			_fechar_menu()
+			want_action.emit(fn, args))
+		h.add_child(b)
+	var fx := _button("Fechar")
+	fx.custom_minimum_size = Vector2(128, 36)
+	fx.add_theme_font_size_override("font_size", 14)
+	fx.focus_mode = Control.FOCUS_NONE
+	fx.pressed.connect(_fechar_menu)
+	h.add_child(fx)
+	v.add_child(h)
+	_posicionar_menu.call_deferred(pc, origem)
+
+
+func _posicionar_menu(pc: Control, origem: Control) -> void:
+	if not is_instance_valid(pc) or not is_instance_valid(origem):
+		return
+	pc.reset_size()
+	var inv_t := _menu.get_global_transform().affine_inverse()
+	var gr := origem.get_global_rect()
+	var r := Rect2(inv_t * gr.position, inv_t.basis_xform(gr.size))
+	var area := _menu.size
+	var tam := pc.size
+	var x := r.end.x + 8.0
+	if x + tam.x > area.x - 6.0:
+		x = r.position.x - tam.x - 8.0
+	pc.position = Vector2(clampf(x, 6.0, maxf(6.0, area.x - tam.x - 6.0)), clampf(r.position.y - 10.0, 6.0, maxf(6.0, area.y - tam.y - 6.0)))
+	pc.modulate.a = 1.0
+
+
 # boneco 3D do personagem, girando devagar, dentro da janela
 func _doll(me: Dictionary) -> Control:
 	var holder := PanelContainer.new()
@@ -2072,6 +2335,7 @@ func _stat_text(it: Dictionary) -> String:
 func open_window(name: String, me: Dictionary, inv: Dictionary, extra := {}) -> void:
 	win_name = name
 	win.visible = true
+	_fechar_menu()
 	_detail_id = ""
 	for c in win_list.get_children():
 		c.queue_free()
@@ -2086,70 +2350,12 @@ func open_window(name: String, me: Dictionary, inv: Dictionary, extra := {}) -> 
 	if name == "bolsa":
 		win_title.text = "◆ Personagem   ·   %d aurum" % aurum
 		var eq: Dictionary = me.get("equipment") if me.get("equipment") is Dictionary else {}
-		_tabs([["equip", "Equipamento"], ["bolsa", "Bolsa"], ["attr", "Atributos"]], tab, func(k):
+		_tabs([["equip", "Equipamento e bolsa"], ["attr", "Atributos"]], "attr" if tab == "attr" else "equip", func(k):
 			tab = k
 			sel = ""
 			open_window("bolsa", w_me, w_inv, w_extra))
-		if tab == "equip":
-			var row := HBoxContainer.new()
-			row.alignment = BoxContainer.ALIGNMENT_CENTER
-			row.add_theme_constant_override("separation", 12)
-			win_list.add_child(row)
-			var left := VBoxContainer.new()
-			left.add_theme_constant_override("separation", 10)
-			var right := VBoxContainer.new()
-			right.add_theme_constant_override("separation", 10)
-			row.add_child(left)
-			row.add_child(_doll(me))
-			row.add_child(right)
-			var side := {"elmo": left, "armadura": left, "luvas": left, "arma": right, "escudo": right, "botas": right}
-			for slot in ["elmo", "armadura", "luvas", "arma", "escudo", "botas"]:
-				var id := str(eq.get(slot, ""))
-				var g := grade_of(id) if id != "" else 0
-				var cb := _socket(slot, id, g, sel_eq and sel == slot)
-				cb.pressed.connect(func():
-					sel = slot
-					sel_eq = true
-					open_window("bolsa", w_me, w_inv, w_extra))
-				(side[slot] as VBoxContainer).add_child(cb)
-			var sid := str(eq.get(sel, "")) if sel_eq else ""
-			if sid != "":
-				var it: Dictionary = items.get(sid, {})
-				_detail_id = sid
-				_detail(it.get("name", sid), grade_of(sid), _stat_lines(it), "", [["Tirar", "game_unequip", {"p_slot": sel}]])
-			else:
-				_note("Clique em um encaixe para ver a peça. Para vestir um item, abra a aba Bolsa.")
-		elif tab == "bolsa":
-			var bag := HFlowContainer.new()
-			bag.add_theme_constant_override("h_separation", 6)
-			bag.add_theme_constant_override("v_separation", 6)
-			win_list.add_child(bag)
-			for id in inv:
-				var it: Dictionary = items.get(str(id), {})
-				var g := grade_of(str(id))
-				var cb := _item_icon(str(id), 60, not sel_eq and sel == str(id))
-				cb.label = "%s\nx%d" % [GRADES[g], int(inv[id])]
-				cb.pressed.connect(func():
-					sel = str(id)
-					sel_eq = false
-					open_window("bolsa", w_me, w_inv, w_extra))
-				bag.add_child(cb)
-			for i in maxi(0, 28 - inv.size()):
-				var e := _icon("vazio", "", 60)
-				e.disabled = true
-				bag.add_child(e)
-			if not sel_eq and sel != "" and inv.has(sel):
-				var it: Dictionary = items.get(sel, {})
-				var acts: Array = []
-				if str(it.get("slot", "")) != "":
-					acts.append(["Equipar", "game_equip", {"p_item": sel}])
-				elif str(it.get("type", "")) in ["potion", "scroll", "special"]:
-					acts.append(["Usar", "game_use", {"p_item": sel}])
-				acts.append(["Vender", "game_npc_sell", {"p_item": sel, "p_qty": 1}])
-				_detail_id = sel
-				_detail(it.get("name", sel), grade_of(sel), _stat_lines(it), "Venda: %d aurum" % int(it.get("sell", 1)), acts)
-			else:
-				_note("Clique em um item para ver os detalhes.")
+		if tab != "attr":
+			_aba_itens(me, inv, eq)
 		else:
 			var cl: Dictionary = info.classes.get(str(me.get("class_id", "")), {})
 			var lines := ["Nome: %s" % me.get("name", "-"), "Raça: %s" % info.races.get(str(me.get("race", "")), {}).get("name", "-"), "Classe: %s" % cl.get("name", "-"), "Nível: %d" % int(me.get("level", 1))]
@@ -2204,6 +2410,8 @@ func open_window(name: String, me: Dictionary, inv: Dictionary, extra := {}) -> 
 		flow.add_theme_constant_override("v_separation", 10)
 		win_list.add_child(flow)
 		for id in info.shop:
+			if not disponivel(str(id)):
+				continue
 			var it: Dictionary = items.get(str(id), {})
 			var slot := str(it.get("slot", ""))
 			var cat := "armas" if slot == "arma" else ("armaduras" if slot in ["armadura", "escudo"] else ("pecas" if slot != "" else "consumo"))
@@ -2224,6 +2432,8 @@ func open_window(name: String, me: Dictionary, inv: Dictionary, extra := {}) -> 
 		var shown := 0
 		for pass_i in 2:
 			for r in info.recipes:
+				if not disponivel(str(r.out)):
+					continue
 				var can := true
 				var parts: Array = []
 				for k in r.inputs:
