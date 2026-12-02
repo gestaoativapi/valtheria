@@ -8,7 +8,7 @@ fica com o peito e a outra metade acompanha a cabeça: o rosto estica.
 Regra (só dentro da coluna da cabeça, e só em vértices que já eram do tronco/pescoço/cabeça):
   acima do queixo                -> 100% Head
   faixa do pescoço               -> spine_03 -> neck_01 -> Head, em rampa
-Uso: python3 pesos_cabeca.py entrada.glb saida.glb [--raio-k 1.0]
+Uso: python3 pesos_cabeca.py entrada.glb saida.glb [--raio-k 1.0] [--topo Y] [--claviculas]
 """
 import json, struct, sys
 import numpy as np
@@ -17,7 +17,7 @@ COMP = {5126: 'f4', 5123: 'u2', 5121: 'u1', 5125: 'u4'}
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 
 
-def main(src, dst, raio_k=1.0, frente_y=None):
+def main(src, dst, raio_k=1.0, frente_y=None, topo_y=None):
     raw = bytearray(open(src, 'rb').read())
     n = struct.unpack('<I', raw[12:16])[0]
     js = json.loads(raw[20:20 + n])
@@ -53,7 +53,7 @@ def main(src, dst, raio_k=1.0, frente_y=None):
     W = ler(pr['attributes']['WEIGHTS_0']).astype(float)
 
     seg = max(H[1] - N[1], 0.04)
-    topo = P[:, 1].max()
+    topo = P[:, 1].max() if topo_y is None else topo_y  # --topo: alto do crânio quando há coque ou chifre acima
     # medidas da cabeça numa faixa alta (acima dos ombros, que nos orcs chegam perto da altura do rosto)
     alto = (P[:, 1] > topo - 0.16) & (P[:, 1] < topo - 0.07) & (np.abs(P[:, 0] - H[0]) < 0.25)
     cx = float(np.median(P[alto, 0]))
@@ -63,7 +63,10 @@ def main(src, dst, raio_k=1.0, frente_y=None):
     zc = (zb + zf) * 0.5
     queixo = N[1] + 0.15 * seg
     baixo = N[1] - 1.6 * seg  # faixa do pescoço larga: a cabeça erguida não vinca a garganta
-    tronco = np.isin(J, [iS, iN, iH, nomes.index('spine_02')])
+    donos = [iS, iN, iH, nomes.index('spine_02')]
+    if '--claviculas' in sys.argv:  # cabeça baixa entre os ombros (coque alto): o queixo caía nas clavículas
+        donos += [nomes.index('clavicle_l'), nomes.index('clavicle_r')]
+    tronco = np.isin(J, donos)
     dono = (np.where(tronco, W, 0).sum(1) > 0.85)  # só quem já é do tronco/pescoço/cabeça
     # elipse horizontal da cabeça (x, z) normalizada: < 1 dentro
     frente = np.clip((P[:, 2] - zc) / max(zf - zc, 0.01), 0, 1)  # 0 no meio da cabeça, 1 no rosto
@@ -116,4 +119,5 @@ if __name__ == '__main__':
         k = float(sys.argv[sys.argv.index('--raio-k') + 1])
     if '--frente-y' in sys.argv:
         fy = float(sys.argv[sys.argv.index('--frente-y') + 1])
-    main(sys.argv[1], sys.argv[2], k, fy)
+    ty = float(sys.argv[sys.argv.index('--topo') + 1]) if '--topo' in sys.argv else None
+    main(sys.argv[1], sys.argv[2], k, fy, ty)
