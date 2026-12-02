@@ -2052,79 +2052,163 @@ func _grupo_item(it: Dictionary) -> String:
 	return "usar" if str(it.get("type", "")) in ["potion", "scroll", "special"] else "material"
 
 
+# título de seção: texto pequeno em dourado com um fio ao lado
+func _secao(pai: Control, texto: String, extra: Control = null) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	h.add_child(_label(texto.to_upper(), 11, GOLD, true))
+	var fio := ColorRect.new()
+	fio.color = Color(0.5, 0.39, 0.2, 0.55)
+	fio.custom_minimum_size = Vector2(0, 1)
+	fio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fio.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(fio)
+	if extra != null:
+		h.add_child(extra)
+	pai.add_child(h)
+
+
+func _mini(texto: String, destaque := false) -> Button:
+	var b := _button(texto, destaque)
+	b.custom_minimum_size = Vector2(0, 24)
+	b.add_theme_font_size_override("font_size", 11)
+	b.focus_mode = Control.FOCUS_NONE
+	return b
+
+
+const _GRUPOS := [["equipar", "Equipamentos", "Equipar"], ["usar", "Consumíveis", "Usar"], ["material", "Materiais e ofício", "Materiais"]]
+
+
 func _aba_itens(me: Dictionary, inv: Dictionary, eq: Dictionary) -> void:
 	var items: Dictionary = info.items
 	var corpo := HBoxContainer.new()
-	corpo.add_theme_constant_override("separation", 14)
+	corpo.add_theme_constant_override("separation", 12)
 	win_list.add_child(corpo)
-	# esquerda: boneco com os seis encaixes
+	# ---------- esquerda: personagem ----------
+	var esq_v := VBoxContainer.new()
+	esq_v.add_theme_constant_override("separation", 5)
+	corpo.add_child(esq_v)
+	var frente := _mini("Frente")
+	frente.tooltip_text = "Voltar o personagem para a frente"
+	frente.pressed.connect(func():
+		if is_instance_valid(doll_char):
+			doll_char.rotation.y = 0.0
+		doll_zoom = 1.0
+		doll_foco = 0.5
+		_doll_cam_atualiza())
+	_secao(esq_v, "Equipamento", frente)
 	var esq := HBoxContainer.new()
-	esq.add_theme_constant_override("separation", 6)
-	corpo.add_child(esq)
+	esq.add_theme_constant_override("separation", 5)
+	esq_v.add_child(esq)
 	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 8)
+	left.add_theme_constant_override("separation", 6)
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 8)
+	right.add_theme_constant_override("separation", 6)
 	right.alignment = BoxContainer.ALIGNMENT_CENTER
-	var doll := _doll(me)
-	(doll.get_child(0) as Control).custom_minimum_size = Vector2(176, 290)
 	esq.add_child(left)
-	esq.add_child(doll)
+	esq.add_child(_doll(me, Vector2(206, 268)))
 	esq.add_child(right)
 	var side := {"elmo": left, "armadura": left, "luvas": left, "arma": right, "escudo": right, "botas": right}
 	for slot in ["elmo", "armadura", "luvas", "arma", "escudo", "botas"]:
 		var id := str(eq.get(slot, ""))
 		var cb := _socket(slot, id, grade_of(id) if id != "" else 0, false)
-		cb.custom_minimum_size = Vector2(62, 62)
+		cb.custom_minimum_size = Vector2(46, 46)
 		cb.pressed.connect(func(): _menu_item(id, cb, slot))
 		(side[slot] as VBoxContainer).add_child(cb)
-	# direita: bolsa com filtro
+	var dica := _label("Arraste para girar  ·  roda do mouse ou pinça aproxima", 10, Color(0.58, 0.6, 0.66))
+	dica.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	esq_v.add_child(dica)
+	_secao(esq_v, "Resumo")
+	var cl: Dictionary = info.classes.get(str(me.get("class_id", "")), {})
+	var res := GridContainer.new()
+	res.columns = 2
+	res.add_theme_constant_override("h_separation", 10)
+	res.add_theme_constant_override("v_separation", 1)
+	esq_v.add_child(res)
+	var linhas: Array = [["Nível", str(int(me.get("level", 1)))], ["Classe", str(cl.get("name", "-"))]]
+	for k in stats_view:
+		if linhas.size() >= 8:
+			break
+		linhas.append([str(k), str(stats_view[k])])
+	for ln in linhas:
+		var par := HBoxContainer.new()
+		par.custom_minimum_size = Vector2(150, 0)
+		par.add_child(_label(ln[0], 11, Color(0.62, 0.64, 0.7)))
+		var vl := _label(ln[1], 11, Color(0.92, 0.9, 0.82))
+		vl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		vl.clip_text = true
+		par.add_child(vl)
+		res.add_child(par)
+	# ---------- direita: bolsa separada por tipo ----------
 	var dir := VBoxContainer.new()
 	dir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dir.add_theme_constant_override("separation", 6)
+	dir.add_theme_constant_override("separation", 5)
 	corpo.add_child(dir)
-	var conta := {"tudo": 0, "equipar": 0, "usar": 0, "material": 0}
+	var cabeca := dir  # título e filtro ficam parados; só a lista de itens rola
+	var por := {"equipar": [], "usar": [], "material": []}
 	var ocultos := 0
-	var lista: Array = []
+	var total := 0
 	for id in inv:
 		if int(inv[id]) <= 0:
 			continue
 		if not disponivel(str(id)):
 			ocultos += 1
 			continue
-		var gp := _grupo_item(items[str(id)])
-		conta.tudo += 1
-		conta[gp] += 1
-		if bag_filtro == "tudo" or bag_filtro == gp:
-			lista.append(str(id))
-	var chips := HFlowContainer.new()
-	chips.add_theme_constant_override("h_separation", 4)
+		(por[_grupo_item(items[str(id)])] as Array).append(str(id))
+		total += 1
+	_secao(dir, "Bolsa  ·  %d itens" % total)
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 4)
 	dir.add_child(chips)
-	for d in [["tudo", "Tudo"], ["equipar", "Equipar"], ["usar", "Usar"], ["material", "Materiais"]]:
-		var b := _button("%s %d" % [d[1], conta[d[0]]], d[0] == bag_filtro)
-		b.custom_minimum_size = Vector2(0, 30)
-		b.add_theme_font_size_override("font_size", 13)
-		b.focus_mode = Control.FOCUS_NONE
+	for d in [["tudo", "Tudo", total]] + _GRUPOS.map(func(g): return [g[0], g[2], (por[g[0]] as Array).size()]):
+		var b := _mini("%s %d" % [d[1], d[2]], d[0] == bag_filtro)
 		var k: String = d[0]
 		b.pressed.connect(func():
 			bag_filtro = k
 			open_window("bolsa", w_me, w_inv, w_extra))
 		chips.add_child(b)
-	var bag := HFlowContainer.new()
-	bag.add_theme_constant_override("h_separation", 5)
-	bag.add_theme_constant_override("v_separation", 5)
-	dir.add_child(bag)
-	for id in lista:
-		var cb := _item_icon(id, 58)
-		cb.label = "%s\nx%d" % [GRADES[grade_of(id)], int(inv[id])]
-		cb.pressed.connect(func(): _menu_item(id, cb, ""))
-		bag.add_child(cb)
-	for i in maxi(0, 20 - lista.size()):
-		var e := _icon("vazio", "", 58)
-		e.disabled = true
-		bag.add_child(e)
-	_note("Clique em um item ou em um encaixe para ver as opções." + ("  ·  %d %s para sistemas futuros (montaria, mascote, asas)." % [ocultos, "item guardado" if ocultos == 1 else "itens guardados"] if ocultos > 0 else ""))
+	var rol := ScrollContainer.new()
+	rol.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rol.custom_minimum_size = Vector2(0, 318)
+	rol.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cabeca.add_child(rol)
+	dir = VBoxContainer.new()
+	dir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dir.add_theme_constant_override("separation", 5)
+	rol.add_child(dir)
+	for gdef in _GRUPOS:
+		var lista: Array = por[gdef[0]]
+		if (bag_filtro != "tudo" and bag_filtro != gdef[0]) or lista.is_empty():
+			continue
+		# ordem estável: tipo de peça, depois grau (melhor primeiro), depois nome
+		lista.sort_custom(func(x, y):
+			var ix: Dictionary = items[x]
+			var iy: Dictionary = items[y]
+			var kx := str(ix.get("slot", "")) + str(ix.get("type", ""))
+			var ky := str(iy.get("slot", "")) + str(iy.get("type", ""))
+			if kx != ky:
+				return kx < ky
+			if grade_of(x) != grade_of(y):
+				return grade_of(x) > grade_of(y)
+			return str(ix.get("name", x)) < str(iy.get("name", y)))
+		_secao(dir, "%s  ·  %d" % [gdef[1], lista.size()])
+		var bag := HFlowContainer.new()
+		bag.add_theme_constant_override("h_separation", 4)
+		bag.add_theme_constant_override("v_separation", 4)
+		dir.add_child(bag)
+		for id in lista:
+			var cb := _item_icon(id, 44)
+			cb.label = "%s\nx%d" % [GRADES[grade_of(id)], int(inv[id])] if int(inv[id]) > 1 else GRADES[grade_of(id)]
+			cb.pressed.connect(func(): _menu_item(id, cb, ""))
+			bag.add_child(cb)
+	if total == 0:
+		dir.add_child(_label("A bolsa está vazia.", 12, Color(0.6, 0.62, 0.68)))
+	if ocultos > 0:
+		var ol := _label("%d %s para sistemas futuros (montaria, mascote, asas)." % [ocultos, "item guardado" if ocultos == 1 else "itens guardados"], 10, Color(0.55, 0.57, 0.63))
+		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dir.add_child(ol)
 
 
 # linhas de atributo; com `base` mostra a diferença para a peça que está vestida
@@ -2286,30 +2370,70 @@ func _posicionar_menu(pc: Control, origem: Control) -> void:
 
 
 # boneco 3D do personagem, girando devagar, dentro da janela
-func _doll(me: Dictionary) -> Control:
+var doll_auto := false   # gira sozinho (desligado: o jogador gira arrastando)
+var doll_cam: Camera3D
+var doll_zoom := 1.0
+var doll_foco := 0.5     # altura do olhar, em fração da altura do personagem
+
+
+func _doll_cam_atualiza() -> void:
+	if doll_cam == null or not is_instance_valid(doll_cam) or doll_char == null or not is_instance_valid(doll_char):
+		return
+	var h: float = doll_char.height_m
+	var alvo := Vector3(0, h * doll_foco, 0)
+	doll_cam.look_at_from_position(Vector3(0, h * (doll_foco + 0.05 * doll_zoom), h * 1.75 * doll_zoom), alvo)
+
+
+# boneco 3D: arrastar gira (e sobe/desce o olhar), roda do mouse ou pinça aproxima
+func _doll(me: Dictionary, tam := Vector2(250, 340)) -> Control:
 	var holder := PanelContainer.new()
 	holder.add_theme_stylebox_override("panel", _inset())
 	var svc := SubViewportContainer.new()
-	svc.custom_minimum_size = Vector2(250, 340)
+	svc.custom_minimum_size = tam
 	svc.stretch = true
+	svc.mouse_filter = Control.MOUSE_FILTER_STOP
+	svc.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	svc.tooltip_text = "Arraste para girar. Roda do mouse aproxima."
 	holder.add_child(svc)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
 	vp.transparent_bg = true
 	vp.msaa_3d = Viewport.MSAA_2X
+	vp.gui_disable_input = true
 	svc.add_child(vp)
+	var giro := doll_char.rotation.y if (doll_char and is_instance_valid(doll_char)) else 0.0
 	doll_char = Character.create(me)
+	doll_char.rotation.y = giro
 	vp.add_child(doll_char)
-	var cam := Camera3D.new()
-	var h: float = doll_char.height_m
-	cam.position = Vector3(0, h * 0.55, h * 1.75)
-	cam.fov = 38.0
-	vp.add_child(cam)
-	cam.look_at(Vector3(0, h * 0.5, 0))
+	doll_cam = Camera3D.new()
+	doll_cam.fov = 38.0
+	vp.add_child(doll_cam)
+	_doll_cam_atualiza()
+	svc.gui_input.connect(func(ev):
+		if not is_instance_valid(doll_char):
+			return
+		if (ev is InputEventMouseMotion and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0) or ev is InputEventScreenDrag:
+			doll_auto = false
+			doll_char.rotation.y += ev.relative.x * 0.012
+			doll_foco = clampf(doll_foco + ev.relative.y * 0.0025 * doll_zoom, 0.12, 0.95)
+			_doll_cam_atualiza()
+			svc.accept_event()
+		elif ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			doll_zoom = clampf(doll_zoom * (0.88 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1.14), 0.35, 1.3)
+			_doll_cam_atualiza()
+			svc.accept_event()
+		elif ev is InputEventMagnifyGesture:
+			doll_zoom = clampf(doll_zoom / ev.factor, 0.35, 1.3)
+			_doll_cam_atualiza()
+			svc.accept_event())
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-35, 30, 0)
 	key.light_energy = 1.3
 	vp.add_child(key)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-20, -150, 0)
+	fill.light_energy = 0.5
+	vp.add_child(fill)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0, 0)
@@ -2512,7 +2636,7 @@ func set_who(c: Dictionary) -> void:
 
 
 func _process(_dt: float) -> void:
-	if doll_char and is_instance_valid(doll_char) and win.visible:
+	if doll_auto and doll_char and is_instance_valid(doll_char) and win.visible:
 		doll_char.rotation.y += _dt * 0.7
 	if toast and toast.text != "" and Time.get_ticks_msec() * 0.001 > toast_until:
 		toast.text = ""

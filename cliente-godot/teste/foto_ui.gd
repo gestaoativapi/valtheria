@@ -8,9 +8,7 @@ var saida := "/tmp/ui"
 var ui
 var me := {"name": "Robson", "race": "humano", "class_id": "hum_l", "level": 24, "aurum": 18450,
 	"equipment": {"armadura": "pesada_d", "arma": "espada_d", "elmo": "elmo_pesada_ng", "botas": "botas_pesada_d"}}
-var inv := {"espada_c": 1, "espadao_d": 1, "pesada_c": 1, "elmo_pesada_d": 1, "luvas_pesada_d": 1, "escudo_d": 1, "arco_ng": 1,
-	"pocao_hp": 12, "pocao_mp": 7, "retorno": 3, "madeira_d": 40, "minerio_d": 26, "barra_d": 9, "couro_ng": 14,
-	"kit_d": 1, "enc_arma_d": 2, "tr_andarilho": 5, "m_cavalo": 1, "p_raposa": 1, "a_luz": 1, "item_antigo_x": 2}
+var inv := {"madeira_ng": 10, "tabua_ng": 11, "minerio_ng": 12, "barra_ng": 13, "fibra_ng": 14, "tecido_ng": 15, "pele_ng": 16, "couro_ng": 17, "espada_ng": 1, "lanca_ng": 1, "machado_ng": 1, "espadao_ng": 1, "arco_ng": 1, "adaga_ng": 1, "cajado_ng": 1, "punhos_ng": 1, "martelo_ng": 1, "cetro_ng": 1, "punhal_ng": 1, "duplas_ng": 1, "garras_ng": 1, "pesada_ng": 1, "leve_ng": 1, "robe_ng": 1, "elmo_pesada_ng": 1, "elmo_leve_ng": 1, "elmo_robe_ng": 1, "luvas_pesada_ng": 1, "luvas_leve_ng": 1, "luvas_robe_ng": 1, "botas_pesada_ng": 1, "botas_leve_ng": 1, "botas_robe_ng": 1, "escudo_ng": 1, "egide_ng": 1, "kit_ng": 10, "madeira_d": 46, "tabua_d": 47, "minerio_d": 48, "barra_d": 49, "fibra_d": 50, "tecido_d": 51, "espada_d": 1, "lanca_d": 1, "machado_d": 1, "pesada_d": 1, "leve_d": 1, "kit_d": 4, "kit_c": 5, "kit_b": 6, "gema": 7, "fragmento": 8, "pocao_hp": 12, "pocao_hp2": 10, "pocao_mp": 2, "retorno": 3, "tr_drone_sent": 4, "tr_andarilho": 5, "tr_vigia": 6, "tr_plasmoide": 7, "enc_arma_ng": 8, "enc_arm_ng": 9, "enc_arma_d": 10, "enc_arm_d": 2, "m_cavalo": 1, "p_raposa": 1, "a_luz": 1, "espada_c": 1}
 
 func _init() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -46,6 +44,7 @@ func _process(_dt: float) -> bool:
 		get_root().add_child(ui)
 	elif f == 6:
 		ui.show_hud("Robson")
+		ui.stats_view = {"Vida": "1840 / 1840", "Mana": "620 / 620", "Ataque físico": "214", "Ataque mágico": "38", "Defesa": "176", "Velocidade": "5.2 m/s", "Alcance": "2.0 m"}
 		ui.open_window("bolsa", me, inv)
 	elif f == 40:
 		_foto("1_personagem")
@@ -63,14 +62,33 @@ func _process(_dt: float) -> bool:
 		ui._menu_item("pocao_hp", _botao(str(ui.info.items.pocao_hp.name)), "")
 	elif f == 70:
 		_foto("4_menu_pocao")
-		ui.bag_filtro = "material"
-		ui.open_window("bolsa", me, inv)
+		ui._fechar_menu()
+		ui.doll_char.rotation.y = 2.2
+		# arrasto de verdade pelo evento de entrada: tem de girar
+		var svc: Control = ui.doll_char.get_parent().get_parent()
+		var antes: float = ui.doll_char.rotation.y
+		var ev := InputEventMouseMotion.new()
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ev.relative = Vector2(40, 0)
+		svc.gui_input.emit(ev)
+		var rd := InputEventMouseButton.new()
+		rd.button_index = MOUSE_BUTTON_WHEEL_UP
+		rd.pressed = true
+		svc.gui_input.emit(rd)
+		print("GIRO ", "ok" if absf(ui.doll_char.rotation.y - antes - 0.48) < 0.01 else "FALHOU", " ZOOM ", "ok" if ui.doll_zoom < 1.0 else "FALHOU")
+		ui.doll_zoom = 1.0
+	elif f == 78:
+		_foto("5_girado")
+		ui.doll_char.rotation.y = -0.5
+		ui.doll_zoom = 0.4
+		ui.doll_foco = 0.88
+		ui._doll_cam_atualiza()
 	elif f == 90:
-		_foto("5_filtro_materiais")
+		_foto("6_rosto_perto")
 		ui.bag_filtro = "tudo"
 		ui.shop_cat = "consumo"
 		ui.open_window("loja", me, inv)
 	elif f == 110:
-		_foto("6_loja")
+		_foto("7_loja")
 		return true
 	return false
