@@ -5,10 +5,19 @@ import sys, numpy as np, trimesh, xatlas
 from PIL import Image
 from scipy import ndimage
 
+CONECTADO = '--conectado' in sys.argv  # fundo = só o que encosta na borda (roupa clara não vira fundo)
+
 def recorte(img, tol=60):
     a = np.asarray(img.convert('RGB')).astype(int)
     bg = np.median(np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)]), 0)
-    fg = (np.abs(a - bg).sum(2) > tol) & ~(a.min(2) > 235)
+    if CONECTADO:
+        parecido = np.abs(a - bg).sum(2) <= 30
+        lab0, n0 = ndimage.label(parecido)
+        borda = set(np.unique(np.concatenate([lab0[0], lab0[-1], lab0[:, 0], lab0[:, -1]]))) - {0}
+        fundo = np.isin(lab0, list(borda))
+        fg = ~ndimage.binary_dilation(fundo, iterations=1)
+    else:
+        fg = (np.abs(a - bg).sum(2) > tol) & ~(a.min(2) > 235)
     fg = ndimage.binary_opening(fg, iterations=2)
     lab, n = ndimage.label(fg)
     if n > 1:  # fica só com o maior bloco (o personagem)
@@ -17,9 +26,11 @@ def recorte(img, tol=60):
     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     cor = a[y0:y1, x0:x1].astype(np.float32); m = fg[y0:y1, x0:x1]
     # tira a auréola do fundo: encolhe a máscara e preenche o fundo com a cor mais próxima do personagem
-    m = ndimage.binary_erosion(m, iterations=2)
+    m = ndimage.binary_erosion(m, iterations=3 if CONECTADO else 2)
     idx = ndimage.distance_transform_edt(~m, return_distances=False, return_indices=True)
     cor = cor[idx[0], idx[1]]
+    if CONECTADO:  # tira o verde do fundo que sobra nas bordas
+        cor[..., 1] = np.minimum(cor[..., 1], np.maximum(cor[..., 0], cor[..., 2]) + 4)
     return cor, m
 
 def rasterizar(P2, Z, faces, W, H):

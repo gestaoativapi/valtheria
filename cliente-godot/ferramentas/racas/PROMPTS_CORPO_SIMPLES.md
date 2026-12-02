@@ -18,11 +18,11 @@ Character turnaround sheet with exactly three full-body views side by side at th
 LEFT SIDE view facing right, BACK view. Strict A-pose: arms straight and 40 degrees away from the body,
 palms facing the thighs, fingers relaxed and separated; legs straight, feet shoulder-width apart flat on the ground.
 Neutral expression, mouth closed. Semi-realistic stylized 3D game art, realistic proportions, clean topology look,
-matte PBR materials, soft even studio lighting, no cast shadows. Plain light grey background, no text, no labels. Wide 16:9.
+matte PBR materials, soft even studio lighting, no cast shadows. Perfectly flat, uniform pure chroma-key green background (RGB 0,177,64) filling the entire image, no floor, no gradient, no cast shadow, no text, no labels. Wide 16:9.
 
 ## Prompt 2 (frente)
 Now only the FRONT view of this same character, identical outfit, strict A-pose, full body from head to feet
-centered, portrait 3:4, plain white background, no text.
+centered, portrait 3:4, same perfectly flat chroma-key green background (RGB 0,177,64), no floor, no shadow, no text.
 
 ## Descrições
 - humano_m: human man, 1.78 m, athletic, short dark brown hair, light tan skin, brown eyes, off-white tunic, brown trousers, dark boots.
@@ -40,3 +40,8 @@ centered, portrait 3:4, plain white background, no text.
 
 Obs.: a fera tem pernas digitígradas e cauda; o esqueleto oficial de 65 ossos não muda, então a fera pode
 exigir ajuste de juntas (`--ajuste`) e é a última da fila.
+
+## Lição (02/12): fundo verde chapado
+Fundo cinza/branco confunde a recorte com túnica clara (vistas de lado/costas perdiam a roupa). Use fundo verde chapado e rode `nova_raca.py ... --conectado`.
+Baixar do Gemini: botão de download da imagem; o Chrome grava .tmp na pasta Downloads (JPEG) — copiar com nome certo.
+Hunyuan: abrir direto https://tencent-hunyuan3d-2-1.hf.space (o iframe do Hugging Face não aceita upload), Gen Shape, Export 40000 faces, Transform, Download.

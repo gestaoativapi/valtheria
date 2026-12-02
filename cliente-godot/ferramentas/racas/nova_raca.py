@@ -24,7 +24,7 @@ v = m.vertices.copy(); lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; e = 2.0 /
 m.vertices = (v - [c[0], c[1], c[2]]) * e
 dec = f'{OUT}/{chave}_dec.ply'; m.export(dec)
 J = juntas.detectar(m, aj); juntas.previa(m, J, f'{OUT}/{chave}_juntas.png')
-subprocess.run(['python3', f'{R}/assar_textura.py', dec, f'{F}/{chave}_frente.jpg', f'{F}/{chave}_prancha.jpg', f'{OUT}/{chave}_tex.glb'], check=True)
+subprocess.run(['python3', f'{R}/assar_textura.py', dec, f'{F}/{chave}_frente.jpg', f'{F}/{chave}_prancha.jpg', f'{OUT}/{chave}_tex.glb'] + [x for x in sys.argv[3:] if x == '--conectado'], check=True)
 cfg = {'model': {'xs': J['xs'], 'k': 1, 'kz': 1, 'hs': 1, 'dy': 0}, 'src': f'{OUT}/{chave}_tex.glb', 'semWeld': True, 'height': altura,
        'y0': J['y0'], 'top': J['top'], 'tris': 40000, 'spine': J['spine'], 'headTop': J['headTop'], 'rTorso': J['rTorso'], 'rHead': J['rHead'],
        'rNeck': J['rNeck'], 'arm': J['arm'], 'leg': J['leg'], 'hip': [J['hip'][0], J['hip'][1], round(J['leg']['r'][0] * 0.8, 3)],

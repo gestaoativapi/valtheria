@@ -78,6 +78,8 @@ def main(chave):
         suave = ndimage.gaussian_filter(a, (2.0, 2.0, 0))
         borda = ndimage.binary_dilation(mancha, iterations=3) & ilha
         a[borda] = suave[borda]
+    if '--despill' in sys.argv:  # sobra de luz verde do fundo chroma key nas imagens do Gemini
+        a[..., 1] = np.minimum(a[..., 1], np.maximum(a[..., 0], a[..., 2]) + 2)
     p95 = arg('--p95', 0)
     lum = a[ilha].mean(1); antes = float(np.percentile(lum, 95))
     if p95 > 0 and antes > p95:
